@@ -15,6 +15,8 @@ class MonkeyMap
     @width = T.let(map.map(&:size).max.to_i, Integer)
     @map = T.let(map.map { _1.ljust(@width, ' ').chars }, T::Array[T::Array[String]])
     @path = T.let(T.must(path).strip.scan(/\d+|\D+/).map(&:to_s), T::Array[String])
+    @direction = T.let('R', String)
+    @position = T.let(start_pos, Coords)
   end
 
   Coords = T.type_alias { [Integer, Integer] }
@@ -24,9 +26,9 @@ class MonkeyMap
     @map.fetch(i).fetch(j)
   end
 
-  sig { params(coords: Coords, dir: String).returns(T.nilable(Coords)) }
-  def neighbor(coords, dir)
-    di, dj = case dir
+  sig { void }
+  def move!
+    di, dj = case @direction
              when 'R' then [0, 1]
              when 'L' then [0, -1]
              when 'D' then [1, 0]
@@ -34,13 +36,13 @@ class MonkeyMap
              else raise
              end
 
-    i, j = coords
+    i, j = @position
     loop do
       i = (i + di) % @height
       j = (j + dj) % @width
       break if at(i, j) != ' '
     end
-    at(i, j) == '.' ? [i, j] : nil
+    @position = [i, j] if at(i, j) == '.'
   end
 
   sig { returns(Coords) }
@@ -49,41 +51,41 @@ class MonkeyMap
     [0, T.must(j)[1]]
   end
 
-  sig { params(dir: String, turn: String).returns(String) }
-  def next_dir(dir, turn)
+  sig { params(turn: String).void }
+  def next_dir!(turn)
     case turn
-    when 'R' then dir.tr('RDLU', 'DLUR')
-    when 'L' then dir.tr('RDLU', 'URDL')
+    when 'R' then @direction = @direction.tr('RDLU', 'DLUR')
+    when 'L' then @direction = @direction.tr('RDLU', 'URDL')
     else raise
     end
   end
 
   sig { returns(Integer) }
-  def part1
-    current = start_pos
-    direction = 'R'
-    @path.each do |instruction|
-      case instruction
-      when /\d+/
-        instruction.to_i.times do
-          next_pos = neighbor(current, direction)
-          break if next_pos.nil?
-
-          current = next_pos
-        end
-      else
-        direction = next_dir(direction, instruction)
-      end
-    end
-
-    res = case direction
+  def result
+    res = case @direction
           when 'R' then 0
           when 'D' then 1
           when 'L' then 2
           when 'U' then 3
           else raise
           end
-    res + ((current[0] + 1) * 1000) + ((current[1] + 1) * 4)
+    res + ((@position[0] + 1) * 1000) + ((@position[1] + 1) * 4)
+  end
+
+  sig { returns(Integer) }
+  def part1
+    @path.each do |instruction|
+      case instruction
+      when /\d+/
+        instruction.to_i.times do
+          move!
+        end
+      else
+        next_dir!(instruction)
+      end
+    end
+
+    result
   end
 
   sig { returns(Integer) }
