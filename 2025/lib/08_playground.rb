@@ -34,7 +34,7 @@ class Playground
       Box.new(line)
     end, T::Array[Box],)
 
-    @ordered_pairs = T.let(T.cast(@boxes.combination(2).to_a, T::Array[[Box, Box]]), T::Array[[Box, Box]])
+    @ordered_pairs = T.let(@boxes.pairs.to_a, T::Array[[Box, Box]])
     @ordered_pairs.sort_by! { |a, b| a.dist(b) }
   end
 

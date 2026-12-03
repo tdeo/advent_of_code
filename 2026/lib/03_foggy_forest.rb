@@ -34,9 +34,7 @@ class FoggyForest
   def part1
     count = 0
     @trees.group_by(&:first).each_value do |trees|
-      trees.combination(2).each do |a, b|
-        a = T.must(a)
-        b = T.must(b)
+      trees.pairs do |a, b|
         d = (a[1] - b[1]).abs
         count += 1 if @lines[a[0] + d]&.[](a[1]) == TREE && @lines[b[0] + d]&.[](b[1]) == TREE
       end

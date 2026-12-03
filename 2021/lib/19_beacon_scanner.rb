@@ -42,19 +42,19 @@ class BeaconScanner
 
     sig { returns(T::Array[Integer]) }
     def distances
-      @distances ||= T.let(@coords.combination(2).map do |a, b|
-        distance(T.must(a), T.must(b))
+      @distances ||= T.let(@coords.pairs.map do |a, b|
+        distance(a, b)
       end, T.nilable(T::Array[Integer]),)
     end
 
     sig { params(dist: Integer).returns([Coords, Coords]) }
     def pair_for(dist)
-      res = @coords.combination(2).find do |a, b|
-        distance(T.must(a), T.must(b)) == dist
+      res = @coords.pairs.find do |a, b|
+        distance(a, b) == dist
       end
 
       res = T.must(res)
-      [T.must(res[0]), T.must(res[1])]
+      [res[0], res[1]]
     end
 
     sig { params(other: Scanner).returns(T::Array[Coords]) }
@@ -176,9 +176,9 @@ class BeaconScanner
   def part2
     part1
 
-    T.must(@scanners.combination(2).map do |s1, s2|
-      c1 = T.must(s1).center
-      c2 = T.must(s2).center
+    T.must(@scanners.pairs.map do |s1, s2|
+      c1 = s1.center
+      c2 = s2.center
       c2.zip(c1).sum do |a, b|
         (T.must(b) - a).abs
       end

@@ -68,9 +68,7 @@ class NeverTellMeTheOdds
 
   sig { params(range: T::Range[Integer]).returns(Integer) }
   def part1(range: (200_000_000_000_000..400_000_000_000_000))
-    @stones.combination(2).count do |stone1, stone2|
-      stone1 = T.must(stone1)
-      stone2 = T.must(stone2)
+    @stones.pairs.count do |stone1, stone2|
       inter = stone1.crosses_at(stone2)
 
       next false unless range.include?(inter[0]) && range.include?(inter[1])

@@ -129,13 +129,9 @@ class ProboscideaVolcanium
     end
 
     best = T.let(0, Integer)
-    scores.keys.combination(2) do |a, b|
-      a = T.must(a)
-      b = T.must(b)
+    scores.keys.pairs do |a, b|
       best = [best, T.must(scores[a]) + T.must(scores[b])].max if (a & b) == 0
     end
     best
   end
 end
-
-require 'byebug'

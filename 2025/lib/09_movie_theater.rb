@@ -17,8 +17,8 @@ class MovieTheater
 
   sig { returns(Integer) }
   def part1
-    @corners.combination(2).map do |c1, c2|
-      area(T.must(c1), T.must(c2))
+    @corners.pairs.map do |c1, c2|
+      area(c1, c2)
     end.max.to_i
   end
 
@@ -74,10 +74,7 @@ class MovieTheater
     fill_outside(map)
 
     best = 0
-    @corners.combination(2).each do |c1, c2|
-      c1 = T.must(c1)
-      c2 = T.must(c2)
-
+    @corners.pairs do |c1, c2|
       i1, i2 = [i_indexes[c1[0]], i_indexes[c2[0]]].minmax
       j1, j2 = [j_indexes[c1[1]], j_indexes[c2[1]]].minmax
       valid = T.let(true, T::Boolean)

@@ -14,7 +14,7 @@ class TuningTrouble
   sig { params(count: Integer).returns(Integer) }
   def part1(count = 4)
     @input.each_char.each_cons(count).with_index do |chars, i|
-      next unless chars.combination(2).all? { |a, b| a != b }
+      next unless chars.pairs.all? { |a, b| a != b }
 
       return i + count
     end

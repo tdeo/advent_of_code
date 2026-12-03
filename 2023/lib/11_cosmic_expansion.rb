@@ -34,8 +34,8 @@ class CosmicExpansion
 
   sig { returns(Integer) }
   def part1
-    @galaxies.combination(2).sum { |a, b| dist(T.must(a), T.must(b)) }
-    @galaxies.combination(2).sum { |a, b| dist(T.must(a), T.must(b)) }
+    @galaxies.pairs.sum { |a, b| dist(a, b) }
+    @galaxies.pairs.sum { |a, b| dist(a, b) }
   end
 
   sig { returns(Integer) }

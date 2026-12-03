@@ -56,7 +56,7 @@ class RpgSimulator
     cheapest = 1 << 20
     WEAPONS.each do |weapon|
       ARMORS.each do |armor|
-        RINGS.combination(2).each do |ring1, ring2|
+        RINGS.pairs do |ring1, ring2|
           cost = [ring1, ring2, weapon, armor].sum { |a| a[:cost].to_i }
           cheapest = cost if cost < cheapest && wins?([ring1, ring2, armor, weapon])
         end
@@ -69,7 +69,7 @@ class RpgSimulator
     highest = 0
     WEAPONS.each do |weapon|
       ARMORS.each do |armor|
-        RINGS.combination(2).each do |ring1, ring2|
+        RINGS.pairs do |ring1, ring2|
           cost = [ring1, ring2, weapon, armor].sum { |a| a[:cost].to_i }
           highest = cost if cost > highest && !wins?([ring1, ring2, armor, weapon])
         end

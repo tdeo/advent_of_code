@@ -14,7 +14,7 @@ class TheNBodyProblem
   end
 
   def time_step!
-    @moons.combination(2).each do |a, b|
+    @moons.pairs do |a, b|
       N.times do |i|
         cmp = (a[:pos][i] <=> b[:pos][i])
         a[:vel][i] -= cmp
