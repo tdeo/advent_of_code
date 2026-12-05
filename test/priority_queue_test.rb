@@ -1,11 +1,17 @@
+# typed: strict
 # frozen_string_literal: true
 
+require 'sorbet-runtime'
 require 'test/test_helper'
 require_relative '../lib/priority_queue'
 
 class PriorityQueueTest < Minitest::Test
+  extend T::Sig
+
+  sig { returns(T.class_of(PriorityQueue)) }
   def described_class = PriorityQueue
 
+  sig { void }
   def test_no_block
     q = described_class.new
     q << 7
@@ -21,6 +27,7 @@ class PriorityQueueTest < Minitest::Test
     assert_equal 8, q.pop
   end
 
+  sig { void }
   def test_proc
     q = described_class.new { |a| a.last + 1 }
     q << ['a', 7]
@@ -36,6 +43,7 @@ class PriorityQueueTest < Minitest::Test
     assert_equal ['e', 8], q.pop
   end
 
+  sig { void }
   def test_block_arity_1
     q = described_class.new(&:last)
     q << ['a', 7]
@@ -51,6 +59,7 @@ class PriorityQueueTest < Minitest::Test
     assert_equal ['e', 8], q.pop
   end
 
+  sig { void }
   def test_block_arity_2
     q = described_class.new { |a, b| a.last - b.last }
     q << ['a', 7]

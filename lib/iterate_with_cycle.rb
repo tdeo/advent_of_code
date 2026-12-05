@@ -1,17 +1,22 @@
+# typed: strict
 # frozen_string_literal: true
 
 class IterateWithCycle
+  extend T::Sig
+
+  sig { params(initial: Integer, succ: T.proc.params(arg0: Integer).returns(Integer)).void }
   def initialize(initial = 0, &succ)
     @initial = initial
     @current = initial
     @succ = succ
   end
 
+  sig { params(times: Numeric).returns(Integer) }
   def iterate(times)
     v = {}
     v[@current] = 0
-    i = 0
-    cycle_length = nil
+    i = T.let(0, Numeric)
+    cycle_length = T.let(nil, T.nilable(Numeric))
     while i < times
       i += 1
       @current = @succ.call(@current)

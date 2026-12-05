@@ -1,4 +1,7 @@
+# typed: false
 # frozen_string_literal: true
+
+require 'array_ext'
 
 class RpgSimulator
   def initialize(input)

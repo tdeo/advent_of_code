@@ -15,10 +15,7 @@ class PriorityQueue
   sig do
     params(
       block: T.nilable(
-        T.any(
-          T.proc.params(arg0: T.nilable(Elem), arg1: T.nilable(Elem)).returns(Integer),
-          T.proc.params(arg0: T.nilable(Elem)).returns(Integer),
-        ),
+        T.proc.params(arg0: T.nilable(Elem), arg1: T.nilable(Elem)).returns(Integer),
       ),
     ).void
   end
@@ -61,8 +58,7 @@ class PriorityQueue
     if @block.nil?
       T.must(a <=> b) <= 0
     elsif @block.arity == 2
-      block = T.cast(@block, T.proc.params(arg0: T.nilable(Elem), arg1: T.nilable(Elem)).returns(Integer))
-      block.call(a, b) <= 0
+      @block.call(a, b) <= 0
     else
       block = T.cast(@block, T.proc.params(arg0: T.nilable(Elem)).returns(Integer))
       block.call(a) <= block.call(b)

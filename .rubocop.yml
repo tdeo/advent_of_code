@@ -1,5 +1,9 @@
 ---
 
+inherit_mode:
+  merge:
+  - Include
+
 plugins:
 - rubocop-performance
 - rubocop-rake
@@ -10,6 +14,8 @@ AllCops:
   TargetRubyVersion: 4.0
   NewCops: enable
   ParserEngine: parser_prism
+  Include:
+  - sorbet/rbi/shims/**/*.rbi
 
 Metrics:
   Enabled: false
@@ -35,9 +41,6 @@ Naming/MethodParameterName:
   Enabled: false
 
 Naming/VariableNumber:
-  Enabled: false
-
-Sorbet/FalseSigil:
   Enabled: false
 
 Style/ArgumentsForwarding:

@@ -1,23 +1,123 @@
 #! /usr/bin/env ruby
+# typed: strict
 # frozen_string_literal: true
 
+require 'sorbet-runtime'
 require 'benchmark'
 require 'fileutils'
 
-dir = __dir__
-Dir.chdir dir
+class Runner
+  extend T::Sig
 
-def session_cookie
-  @session_cookie ||= begin
-    File.read('./session_cookie').strip
-  rescue StandardError
-    puts 'Please add your adventofcode.com session cookie into the `session_cookie` file'
-    exit 1
+  sig do
+    params(year: String, day: String, part: T.nilable(String),
+           skip_tests: T::Boolean,).void
+  end
+  def initialize(year, day, part, skip_tests:)
+    @year = T.let(year.to_i, Integer)
+    @day = T.let(day.to_i, Integer)
+    @part = T.let(part&.to_i, T.nilable(Integer))
+    @session_cookie = T.let(nil, T.nilable(String))
+    @skip_tests = skip_tests
+    init_year!
+  end
+
+  sig { returns(String) }
+  def session_cookie
+    @session_cookie ||= begin
+      File.read('./session_cookie').strip
+    rescue StandardError
+      puts 'Please add your adventofcode.com session cookie into the `session_cookie` file'
+      exit 1
+    end
+  end
+
+  sig { void }
+  def init_year!
+    FileUtils.mkdir_p([
+      Pathname.new(File.dirname(__FILE__)).join(@year.to_s, 'lib'),
+      Pathname.new(File.dirname(__FILE__)).join(@year.to_s, 'test'),
+      Pathname.new(File.dirname(__FILE__)).join(@year.to_s, 'inputs'),
+    ])
+  end
+
+  sig { returns(String) }
+  def input
+    day = @day.to_s.rjust(2, '0')
+    file = "#{@year}/inputs/#{day}.input"
+    unless File.exist?(file)
+      input = `curl -sS --cookie "session=#{session_cookie}" -XGET https://adventofcode.com/#{@year}/day/#{@day.to_i}/input`
+      raise input if input.include?('Puzzle inputs differ by user')
+
+      File.write(file, input)
+    end
+    File.read(file)
+  end
+
+  sig { params(quiet: T::Boolean).returns(T::Array[Numeric]) }
+  def run(quiet: false)
+    day = @day.to_s.rjust(2, '0')
+
+    test_file = "#{@year}/test/#{day}_test.rb"
+    if File.exist?(test_file) && !@skip_tests
+      test_cmd = "bundle exec ruby #{test_file}"
+      test_cmd += " -n /test_part#{@part}/" if @part
+      puts test_cmd unless quiet
+      test_output = `#{test_cmd}`
+
+      unless quiet
+        puts "\n******* Tests #{@year}-#{day} *******\n\n"
+        puts test_output
+      end
+
+      test_success = true
+      test_success = false unless test_output.include?(' 0 failures')
+      test_success = false unless test_output.include?(' 0 errors')
+
+      exit 1 unless test_success
+    end
+
+    unless quiet
+      puts "\n******* Input #{@year}-#{day} *******\n\n"
+      puts input.split("\n").first(6).join("\n")[0..500]
+      puts "...\n"
+    end
+
+    file = Dir[Pathname.new(@year.to_s).join('lib', "#{day}_*")].first.to_s
+    require_relative file
+    klass = Module.const_get(file.gsub(%r{^#{@year}/lib/\d+_(.*)\.rb$}, '\1').split('_').map(&:capitalize).join) # rubocop:disable Sorbet/ConstantsFromStrings
+
+    parts = @part ? [@part] : [1, 2]
+    parts.map do |part|
+      m = :"part#{part}"
+      next 0 unless klass.method_defined?(m)
+
+      puts "\n******* Running part #{part} *******\n\n" unless quiet
+      res = T.let(0, Numeric)
+      real = Benchmark.realtime { res = klass.new(input.dup).__send__(m) }
+      puts res unless quiet
+      # if @post_to_aoc
+      #   resp = `curl -sSL --cookie \"session=#{session_cookie}\" -XPOST https://adventofcode.com/#{year}/day/#{day.to_i}/answer -d \"level=#{part}&answer=#{res}\"` # rubocop:disable Layout/LineLength
+      #   puts resp[%r{<main>(.*)</main>}m]
+      # end
+      puts "\n\tRun in #{real.round(2)} seconds" unless quiet
+      real
+    end
+  end
+
+  sig { params(year: String).void }
+  def self.benchmark(year)
+    '01'.upto('25').each do |day|
+      timings = Runner.new(ARGV[0], day, nil, skip_tests: true).run(quiet: true)
+      warn <<~OUTPUT
+        #{year} - #{day}: #{T.must(timings[0]).round(4).to_s.rjust(10)} #{T.must(timings[1]).round(4).to_s.rjust(10)}
+      OUTPUT
+    end
   end
 end
 
-@post_to_aoc = ARGV.delete('--post')
-@skip_tests = ARGV.delete('--no-test')
+@post_to_aoc = T.let(ARGV.delete('--post'), T::Boolean)
+@skip_tests = T.let(ARGV.delete('--no-test'), T::Boolean)
 
 unless ARGV.size > 1 && ARGV[0] =~ /\d+/ && (ARGV[1] =~ /\d+/ || ARGV[1] == 'benchmark')
   puts <<~HELP
@@ -37,90 +137,11 @@ unless ARGV.size > 1 && ARGV[0] =~ /\d+/ && (ARGV[1] =~ /\d+/ || ARGV[1] == 'ben
   exit 1
 end
 
-def init_year(year)
-  FileUtils.mkdir_p([
-    Pathname.new(File.dirname(__FILE__)).join(year, 'lib'),
-    Pathname.new(File.dirname(__FILE__)).join(year, 'test'),
-    Pathname.new(File.dirname(__FILE__)).join(year, 'inputs'),
-  ])
-end
-
-def input(year, day)
-  init_year(year)
-  day = day.to_s.rjust(2, '0')
-  file = "#{year}/inputs/#{day}.input"
-  unless File.exist?(file)
-    input = `curl -sS --cookie "session=#{session_cookie}" -XGET https://adventofcode.com/#{year}/day/#{day.to_i}/input`
-    raise input if input.include?('Puzzle inputs differ by user')
-
-    File.write(file, input)
-  end
-  File.read(file)
-end
-
-def run(year, day, parts)
-  init_year(year)
-  day = day.to_s.rjust(2, '0')
-
-  test_file = "#{year}/test/#{day}_test.rb"
-  if File.exist?(test_file) && !@skip_tests
-    test_cmd = "bundle exec ruby #{test_file}"
-    test_cmd += " -n /test_part#{parts}/" if parts
-    puts test_cmd
-    test_output = `#{test_cmd}`
-
-    puts "\n******* Tests #{year}-#{day} *******\n\n"
-    puts test_output
-
-    test_success = true
-    test_success = false unless test_output.include?(' 0 failures')
-    test_success = false unless test_output.include?(' 0 errors')
-
-    exit 1 unless test_success
-  end
-
-  parts = [parts || [1, 2]].flatten.map(&:to_i)
-
-  input = input(year, day)
-
-  puts "\n******* Input #{year}-#{day} *******\n\n"
-  puts input.split("\n").first(6).join("\n")[0..500]
-  puts "...\n"
-
-  file = Dir[Pathname.new(year).join('lib', "#{day}_*")].first.to_s
-  require_relative file
-  klass = Module.const_get(file.gsub(%r{^#{year}/lib/\d+_(.*)\.rb$}, '\1').split('_').map(&:capitalize).join) # rubocop:disable Sorbet/ConstantsFromStrings
-
-  parts.map do |part|
-    m = :"part#{part}"
-    next unless klass.method_defined?(m)
-
-    puts "\n******* Running part #{part} *******\n\n"
-    res = nil
-    real = Benchmark.realtime { res = klass.new(input.dup).__send__(m) }
-    puts res
-    if @post_to_aoc
-      resp = `curl -sSL --cookie \"session=#{session_cookie}\" -XPOST https://adventofcode.com/#{year}/day/#{day.to_i}/answer -d \"level=#{part}&answer=#{res}\"` # rubocop:disable Layout/LineLength
-      puts resp[%r{<main>(.*)</main>}m]
-    end
-    puts "\n\tRun in #{real.round(2)} seconds"
-    real
-  end
-end
-
-def benchmark(year)
-  @skip_tests = true
-  '01'.upto('25').each do |day|
-    times = run(year, day, [1, 2])
-    warn "#{year} - #{day}: #{times[0].round(4).to_s.rjust(10)} #{times[1].round(4).to_s.rjust(10)}"
-  end
-end
-
 if ARGV[1] == 'benchmark'
-  benchmark(ARGV[0])
+  Runner.benchmark(ARGV[0])
   exit 0
 end
 
 puts ''
 
-run(ARGV[0], ARGV[1], ARGV[2])
+Runner.new(ARGV[0], ARGV[1], ARGV[2], skip_tests: @skip_tests).run

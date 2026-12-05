@@ -1,6 +1,9 @@
+# typed: false
 # frozen_string_literal: true
 
 class DistressSignal
+  extend T::Sig
+
   def compare(a, b)
     if a.is_a?(Integer) && b.is_a?(Integer)
       return -1 if a < b

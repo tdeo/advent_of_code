@@ -1,3 +1,4 @@
+# typed: false
 # frozen_string_literal: true
 
 Array.define_method(:<) do |other|

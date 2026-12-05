@@ -2,6 +2,7 @@
 # frozen_string_literal: true
 
 require 'sorbet-runtime'
+require 'array_ext'
 
 class Playground
   extend T::Sig

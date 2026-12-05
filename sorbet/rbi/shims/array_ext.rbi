@@ -1,5 +1,4 @@
 # typed: strong
-# frozen_string_literal: true
 
 class Array
   sig { returns(T::Enumerator[[Elem, Elem]]) }

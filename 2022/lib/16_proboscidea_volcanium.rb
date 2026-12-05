@@ -2,7 +2,8 @@
 # frozen_string_literal: true
 
 require 'sorbet-runtime'
-require_relative '../../lib/priority_queue'
+require 'priority_queue'
+require 'array_ext'
 
 class ProboscideaVolcanium
   extend T::Sig
