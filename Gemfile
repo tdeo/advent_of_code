@@ -9,6 +9,7 @@ gem 'rake', require: false
 
 gem 'image-charts', require: false
 gem 'nokogiri', require: false
+gem 'prime', require: false
 
 group :development, :test do
   gem 'byebug', require: false
