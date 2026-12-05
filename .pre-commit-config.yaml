@@ -1,12 +1,17 @@
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v5.0.0 # Use the ref you want to point at
+    rev: v6.0.0
     hooks:
       - id: check-added-large-files
       - id: check-case-conflict
       - id: check-executables-have-shebangs
       - id: check-merge-conflict
       - id: trailing-whitespace
+
+  - repo: https://github.com/kjanat/actionlint
+    rev: v1.17
+    hooks:
+      - id: actionlint
 
   - repo: local
     hooks:
@@ -58,16 +63,3 @@ repos:
         files: \.(rb)$
         entry: bundle exec srb tc
         pass_filenames: false
-
-      - id: actionlint
-        name: Lint Github workflows
-        types: [yaml]
-        language: docker_image
-        entry: rhysd/actionlint:1.7.7
-        files: ^\.github/workflows/
-
-      - id: hadolint
-        name: Lint Dockerfiles
-        language: docker_image
-        entry: hadolint/hadolint hadolint
-        types: [dockerfile]
