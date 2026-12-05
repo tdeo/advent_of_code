@@ -2,6 +2,7 @@
 # frozen_string_literal: true
 
 require 'minitest/test'
+require 'sorbet-runtime'
 
 module SlowTestsBypass
   extend T::Sig

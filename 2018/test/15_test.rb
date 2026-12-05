@@ -65,7 +65,7 @@ class BeverageBanditsTest < Minitest::Test
   end
 
   def test_part1
-    skip('Game ends during found 47 but this round was indeed completed and so should be counted')
+    skip('Game ends during round 47 but this round was indeed completed and so should be counted')
 
     assert_equal [47, 590], described_class.new(<<~INPUT).part1(final_result: false)
       #######
