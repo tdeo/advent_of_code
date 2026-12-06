@@ -116,8 +116,8 @@ class Runner
   end
 end
 
-@post_to_aoc = T.let(ARGV.delete('--post'), T::Boolean)
-@skip_tests = T.let(ARGV.delete('--no-test'), T::Boolean)
+@post_to_aoc = T.let(ARGV.delete('--post') == '--post', T::Boolean)
+@skip_tests = T.let(ARGV.delete('--no-test') == '--no-test', T::Boolean)
 
 unless ARGV.size > 1 && ARGV[0] =~ /\d+/ && (ARGV[1] =~ /\d+/ || ARGV[1] == 'benchmark')
   puts <<~HELP
