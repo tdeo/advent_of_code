@@ -3,7 +3,6 @@
 
 require 'sorbet-runtime'
 require 'open3'
-require 'array_ext'
 
 class LavaFlows
   extend T::Sig
@@ -40,16 +39,6 @@ class LavaFlows
     sig { void }
     def try_resolve
       raise NotImplementedError
-    end
-
-    sig { params(_p1: String, _p2: String).void }
-    def merge_points(_p1, _p2)
-      nil
-    end
-
-    sig { returns(T::Boolean) }
-    def solved?
-      points.all? { @map.coords?(_1) }
     end
 
     sig { params(line: String, map: LavaFlows).returns(Instruction) }
@@ -120,12 +109,6 @@ class LavaFlows
       [@point, @from]
     end
 
-    sig { params(p1: String, p2: String).void }
-    def merge_points(p1, p2)
-      @from = p1 if @from == p2
-      @point = p1 if @point == p2
-    end
-
     sig { returns(String) }
     def inspect
       "#{@point} = #{@from} + [#{@dx}, #{@dy}]"
@@ -163,13 +146,6 @@ class LavaFlows
     sig { returns(T::Array[String]) }
     def points
       [@point, @a, @b]
-    end
-
-    sig { params(p1: String, p2: String).void }
-    def merge_points(p1, p2)
-      @point = p1 if @point == p2
-      @a = p1 if @a == p2
-      @b = p1 if @b == p2
     end
 
     sig { void }
@@ -235,169 +211,6 @@ class LavaFlows
   def part1
     resolve_all
     coords('SHOVEL').join(',')
-  end
-
-  sig { params(point: String).returns(T::Array[Instruction]) }
-  def for_point(point)
-    q = [point]
-    v = Set.new([point])
-    remaining = @instructions.reject(&:solved?)
-    result = T.let([], T::Array[Instruction])
-    until q.empty?
-      a = T.must(q.pop)
-      foo = remaining.select { _1.points.include?(a) }
-      result |= foo
-      foo.each do |ins|
-        ins.points.each do |p|
-          next if v.include?(p)
-
-          q << p
-          v << p
-        end
-      end
-    end
-    result
-  end
-
-  sig { void }
-  def expand_instructions!
-    @instructions.pairs do |i1, i2|
-      next unless i1.is_a?(MiddleInstruction) && i2.is_a?(MiddleInstruction)
-
-      @instructions << RelativeInstruction.new(self, i1.point, 0, 0, i2.point) if [i1.a, i1.b].sort == [i2.a, i2.b].sort
-
-      if i1.point == i2.point
-        if i1.a == i2.a
-          @instructions << RelativeInstruction.new(self, i1.b, 0, 0, i2.b)
-        elsif i1.b == i2.b
-          @instructions << RelativeInstruction.new(self, i1.a, 0, 0, i2.a)
-        elsif i1.a == i2.b
-          @instructions << RelativeInstruction.new(self, i1.b, 0, 0, i2.a)
-        elsif i1.b == i2.a
-          @instructions << RelativeInstruction.new(self, i1.a, 0, 0, i2.b)
-        end
-      end
-    end
-
-    @instructions.pairs do |i1, i2|
-      next unless i1.is_a?(RelativeInstruction) && i2.is_a?(RelativeInstruction)
-
-      if i1.from == i2.from
-        @instructions << RelativeInstruction.new(self, i1.point, i1.dx - i2.dx, i1.dy - i2.dy, i2.point)
-      elsif i1.point == i2.point
-        @instructions << RelativeInstruction.new(self, i1.from, i2.dx - i1.dx, i2.dy - i1.dy, i2.point)
-      elsif i1.from == i2.point
-        @instructions << RelativeInstruction.new(self, i1.point, i1.dx + i2.dx, i1.dy + i2.dy, i2.from)
-      elsif i1.point == i2.from
-        @instructions << RelativeInstruction.new(self, i1.point, i2.dx + i1.dx, i2.dy + i1.dy, i1.from)
-      end
-    end
-
-    @instructions.pairs do |i1, i2|
-      next unless i1.is_a?(MiddleInstruction) && i2.is_a?(RelativeInstruction)
-      next unless [i1.a, i1.b].sort == [i2.point, i2.from].sort
-
-      @instructions << RelativeInstruction.new(self, i1.point, i2.dx / 2, i2.dy / 2, i2.from)
-    end
-  end
-
-  sig { void }
-  def debug_clusters
-    viewed = T.let(Set.new, T::Set[String])
-    @points.each do |point|
-      next if viewed.include?(point)
-      next if coords?(point)
-
-      cluster = for_point(point)
-      next if cluster.empty?
-
-      p2 = T.let(cluster.map(&:points).reduce([]) { |acc, pts| acc | pts }, T::Array[String])
-      puts "#{point} - #{cluster.size} - #{p2.size}"
-      cluster.each { p _1 }
-      viewed |= p2
-
-      p(@coords.select { |k, _| p2.include?(k) }) # rubocop:disable Style/HashSlice -- Sorbet rejects slice(*p2)
-      puts ''
-    end
-  end
-
-  sig { params(p1: String, p2: String).void }
-  def merge_points(p1, p2)
-    return if p1 == p2
-
-    @coords[p1] ||= T.must(@coords[p2]) if @coords.key?(p2)
-    @coords.delete(p2)
-    @instructions.each do |ins|
-      ins.merge_points(p1, p2)
-    end
-  end
-
-  sig { void }
-  def dedupe_instructions!
-    loop do
-      changed = T.let(false, T::Boolean)
-      @instructions.pairs do |i1, i2|
-        if i1.is_a?(RelativeInstruction) && i2.is_a?(RelativeInstruction)
-          if i1.point == i2.point && i1.dx == i2.dx && i1.dy == i2.dy
-            @instructions.delete(i2)
-            merge_points(i1.from, i2.from)
-            changed = true
-          elsif i1.point == i2.from && i1.dx == -i2.dx && i1.dy == -i2.dy
-            @instructions.delete(i2)
-            merge_points(i1.from, i2.point)
-            changed = true
-          elsif i1.from == i2.from && i1.dx == i2.dx && i1.dy == i2.dy
-            @instructions.delete(i2)
-            merge_points(i1.point, i2.point)
-            changed = true
-          end
-        elsif i1.is_a?(MiddleInstruction) && i2.is_a?(MiddleInstruction)
-          if i1.point == i2.point && i1.a == i2.a
-            @instructions.delete(i2)
-            merge_points(i1.b, i2.b)
-            changed = true
-          elsif i1.point == i2.point && i1.a == i2.b
-            @instructions.delete(i2)
-            merge_points(i1.b, i2.a)
-            changed = true
-          elsif i1.point == i2.point && i1.b == i2.a
-            @instructions.delete(i2)
-            merge_points(i1.a, i2.b)
-            changed = true
-          elsif i1.point == i2.point && i1.b == i2.b
-            @instructions.delete(i2)
-            merge_points(i1.a, i2.a)
-            changed = true
-          elsif [i1.a, i1.b].sort == [i2.a, i2.b].sort
-            @instructions.delete(i2)
-            merge_points(i1.point, i2.point)
-            changed = true
-          end
-        end
-      end
-
-      break unless changed
-    end
-  end
-
-  sig { void }
-  def delete_useless!
-    loop do
-      changed = T.let(false, T::Boolean)
-      count = T.let({}, T::Hash[String, Integer])
-      @instructions.each do |ins|
-        ins.points.each { count[_1] = (count[_1] || 0) + 1 }
-      end
-      @instructions.dup.each do |ins|
-        next if ins.points.include?('X')
-        next unless ins.points.count { count[_1] == 1 } > 1
-
-        @instructions.delete(ins)
-        changed = true
-      end
-
-      break unless changed
-    end
   end
 
   AXES = %w[x y].freeze
@@ -467,74 +280,5 @@ class LavaFlows
   sig { returns(String) }
   def part2
     z3_resolution('X')
-  end
-
-  # A linear equation: sum(coeffs[point] * point) = rhs, solved for x and y at
-  # once since both coordinates share the same coefficients.
-  Equation = T.type_alias { [T::Hash[String, Rational], [Rational, Rational]] }
-
-  sig { params(ins: Instruction).returns(Equation) }
-  def equation(ins)
-    eq = T.let([{}, [0r, 0r]], Equation)
-    case ins
-    when AbsoluteInstruction
-      add!(eq, [[ins.point, 1r]], [ins.x.to_r, ins.y.to_r])
-    when RelativeInstruction
-      add!(eq, [[ins.point, 1r], [ins.from, -1r]], [ins.dx.to_r, ins.dy.to_r])
-    when MiddleInstruction
-      add!(eq, [[ins.point, 2r], [ins.a, -1r], [ins.b, -1r]], [0r, 0r])
-    else
-      raise "Unknown instruction: #{ins.inspect}"
-    end
-    eq
-  end
-
-  # Adds the given terms and right-hand side to `eq`, in place, dropping zeros.
-  sig { params(eq: Equation, terms: T::Enumerable[[String, Rational]], rhs: [Rational, Rational]).void }
-  def add!(eq, terms, rhs)
-    coeffs = eq[0]
-    terms.each do |point, c|
-      value = (coeffs[point] || 0r) + c
-      value == 0 ? coeffs.delete(point) : coeffs[point] = value
-    end
-    eq[1] = [eq[1][0] + rhs[0], eq[1][1] + rhs[1]]
-  end
-
-  # Eliminates every pivot variable from `eq`, in place.
-  sig { params(eq: Equation, pivots: T::Array[[String, Equation]]).returns(Equation) }
-  def reduce!(eq, pivots)
-    pivots.each do |point, (coeffs, rhs)|
-      c = eq[0][point]
-      next unless c
-
-      factor = -c / coeffs.fetch(point)
-      add!(eq, coeffs.transform_values { factor * _1 }, [factor * rhs[0], factor * rhs[1]])
-    end
-    eq
-  end
-
-  # Forward Gaussian elimination over sparse rows with exact rationals. The
-  # system is underdetermined (more points than instructions), so it cannot be
-  # inverted: instead we check that the target point lies in the row space,
-  # i.e. that its coordinates are fully determined by the instructions.
-  sig { params(target: String).returns(String) }
-  def matrix_resolution(target)
-    pivots = T.let([], T::Array[[String, Equation]])
-
-    @instructions.each do |ins|
-      eq = reduce!(equation(ins), pivots)
-      pivot = eq[0].keys.first
-      if pivot
-        pivots << [pivot, eq]
-      elsif eq[1].any? { _1 != 0 }
-        raise "Inconsistent instruction: #{ins.inspect}"
-      end
-    end
-
-    # Reducing `target = 0` leaves `0 = -target` iff target is determined.
-    coeffs, rhs = reduce!([{ target => 1r }, [0r, 0r]], pivots)
-    raise "#{target} is not determined, depends on #{coeffs.keys}" unless coeffs.empty?
-
-    rhs.map { (-_1).to_i }.join(',')
   end
 end
