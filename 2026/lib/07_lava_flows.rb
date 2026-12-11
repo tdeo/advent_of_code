@@ -401,17 +401,19 @@ class LavaFlows
 
   sig { void }
   def z3_output
+    # Real, not Int: some determined points (e.g. QWRV, SKP) sit at half-integer
+    # midpoints, which makes the system unsat over Int.
     File.open('z3_output', 'w') do |file|
       @points.each do |point|
         next if %w[X SHOVEL].include?(point)
 
-        file.puts "(declare-const #{point}x Int)"
-        file.puts "(declare-const #{point}y Int)"
+        file.puts "(declare-const #{point}x Real)"
+        file.puts "(declare-const #{point}y Real)"
       end
-      file.puts '(declare-const SHOVELx Int)'
-      file.puts '(declare-const SHOVELy Int)'
-      file.puts '(declare-const Xx Int)'
-      file.puts '(declare-const Xy Int)'
+      file.puts '(declare-const SHOVELx Real)'
+      file.puts '(declare-const SHOVELy Real)'
+      file.puts '(declare-const Xx Real)'
+      file.puts '(declare-const Xy Real)'
 
       @instructions.each do |ins|
         case ins
