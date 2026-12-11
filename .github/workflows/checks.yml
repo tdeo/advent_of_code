@@ -18,6 +18,9 @@ jobs:
           ruby-version: 4.0.6
           bundler-cache: true
 
+      - name: Install z3
+        run: sudo apt-get update && sudo apt-get install -y z3
+
       - name: Run tests
         run: bundle exec rake test
 

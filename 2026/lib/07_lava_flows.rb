@@ -2,6 +2,7 @@
 # frozen_string_literal: true
 
 require 'sorbet-runtime'
+require 'open3'
 require 'array_ext'
 
 class LavaFlows
@@ -399,43 +400,73 @@ class LavaFlows
     end
   end
 
-  sig { void }
-  def z3_output
-    # Real, not Int: some determined points (e.g. QWRV, SKP) sit at half-integer
-    # midpoints, which makes the system unsat over Int.
-    File.open('z3_output', 'w') do |file|
-      @points.each do |point|
-        next if %w[X SHOVEL].include?(point)
+  AXES = %w[x y].freeze
 
-        file.puts "(declare-const #{point}x Real)"
-        file.puts "(declare-const #{point}y Real)"
-      end
-      file.puts '(declare-const SHOVELx Real)'
-      file.puts '(declare-const SHOVELy Real)'
-      file.puts '(declare-const Xx Real)'
-      file.puts '(declare-const Xy Real)'
+  sig { params(n: Integer).returns(String) }
+  def smt_int(n)
+    n < 0 ? "(- #{-n})" : n.to_s
+  end
 
-      @instructions.each do |ins|
-        case ins
-        when AbsoluteInstruction
-          file.puts "(assert (= #{ins.point}x #{ins.x}))"
-          file.puts "(assert (= #{ins.point}y #{ins.y}))"
-        when RelativeInstruction
-          file.puts "(assert (= #{ins.point}x (+ #{ins.from}x #{ins.dx})))"
-          file.puts "(assert (= #{ins.point}y (+ #{ins.from}y #{ins.dy})))"
-        when MiddleInstruction
-          file.puts "(assert (= (* 2 #{ins.point}x) (+ #{ins.a}x #{ins.b}x)))"
-          file.puts "(assert (= (* 2 #{ins.point}y) (+ #{ins.a}y #{ins.b}y)))"
-        end
-      end
-      file.puts '(check-sat)'
-      file.puts '(get-model)'
+  # SMT-LIB script for the instructions. Coordinates are Real because some
+  # determined points sit at half-integer midpoints; the target is tied to Int
+  # constants so that z3 fails loudly if its position is not integral.
+  sig { params(target: String).returns(String) }
+  def z3_script(target)
+    lines = @points.flat_map do |point|
+      ["(declare-const #{point}x Real)", "(declare-const #{point}y Real)"]
     end
+    lines << "(declare-const #{target}xi Int)" << "(declare-const #{target}yi Int)"
+    lines << "(assert (= #{target}x (to_real #{target}xi)))" << "(assert (= #{target}y (to_real #{target}yi)))"
+
+    @instructions.each do |ins|
+      AXES.each_with_index do |axis, i|
+        lines << case ins
+                 when AbsoluteInstruction
+                   "(assert (= #{ins.point}#{axis} #{smt_int([ins.x, ins.y].fetch(i))}))"
+                 when RelativeInstruction
+                   "(assert (= #{ins.point}#{axis} (+ #{ins.from}#{axis} #{smt_int([ins.dx, ins.dy].fetch(i))})))"
+                 when MiddleInstruction
+                   "(assert (= (* 2 #{ins.point}#{axis}) (+ #{ins.a}#{axis} #{ins.b}#{axis})))"
+                 else
+                   raise "Unknown instruction: #{ins.inspect}"
+                 end
+      end
+    end
+    lines.join("\n")
+  end
+
+  sig { params(script: String).returns(String) }
+  def run_z3(script)
+    # z3 exits non-zero on unsat + get-value, so callers inspect the output.
+    Open3.capture2('z3', '-in', stdin_data: script).first
+  end
+
+  # Asks z3 for a model, then checks that no other position for `target` is
+  # possible, since z3 would happily pick an arbitrary value for a free point.
+  sig { params(target: String).returns(String) }
+  def z3_resolution(target)
+    script = z3_script(target)
+    out = run_z3("#{script}\n(check-sat)\n(get-value (#{target}xi #{target}yi))")
+    raise "Unsatisfiable: #{out}" unless out.start_with?("sat\n")
+
+    x, y = %w[xi yi].map do |axis|
+      match = T.must(out.match(/\(#{target}#{axis} (?:\(- (\d+)\)|(\d+))\)/))
+      match[1] ? -match[1].to_i : match[2].to_i
+    end
+    x = T.must(x)
+    y = T.must(y)
+
+    other = run_z3(
+      "#{script}\n(assert (not (and (= #{target}xi #{smt_int(x)}) (= #{target}yi #{smt_int(y)}))))\n(check-sat)",
+    )
+    raise "#{target} is not determined" unless other.strip == 'unsat'
+
+    "#{x},#{y}"
   end
 
   sig { returns(String) }
   def part2
-    matrix_resolution('X')
+    z3_resolution('X')
   end
 
   # A linear equation: sum(coeffs[point] * point) = rhs, solved for x and y at
