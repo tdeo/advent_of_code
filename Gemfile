@@ -8,6 +8,7 @@ gem 'activesupport', require: false
 gem 'rake', require: false
 
 gem 'image-charts', require: false
+gem 'matrix', require: false
 gem 'nokogiri', require: false
 gem 'prime', require: false
 

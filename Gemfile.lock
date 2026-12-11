@@ -33,6 +33,7 @@ GEM
     language_server-protocol (3.17.0.6)
     lint_roller (1.1.0)
     logger (1.7.0)
+    matrix (0.4.3)
     minitest (6.1.0)
       drb (~> 2.0)
       prism (>= 1.5, < 3)
@@ -162,6 +163,7 @@ DEPENDENCIES
   activesupport
   byebug
   image-charts
+  matrix
   minitest
   minitest-focus
   nokogiri
